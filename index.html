@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社情ナビ — AI履修レコメンド</title>
+<style>
+  :root{
+    --green:#0a6e3f;
+    --green-dark:#075130;
+    --green-light:#e6f3ec;
+    --ink:#1d2722;
+    --muted:#6b7770;
+    --line:#e3e8e5;
+    --bg:#f3f6f4;
+    --amber:#d98a1a;
+    --red:#d2553f;
+    --blue:#2f6db0;
+    --radius:14px;
+    --shadow:0 1px 3px rgba(20,40,30,.06),0 8px 24px rgba(20,40,30,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none;}
+
+  /* ---------- Header ---------- */
+  header{
+    background:#fff;border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:10;
+  }
+  .nav{
+    max-width:1120px;margin:0 auto;padding:14px 24px;
+    display:flex;align-items:center;gap:28px;
+  }
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;}
+  .logo .mark{
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,var(--green),var(--green-dark));
+    color:#fff;display:grid;place-items:center;font-size:17px;font-weight:900;
+  }
+  .logo .sub{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.04em;}
+  nav.menu{display:flex;gap:22px;margin-left:8px;font-size:14px;font-weight:600;color:var(--muted);}
+  nav.menu .on{color:var(--green);position:relative;}
+  nav.menu .on::after{
+    content:"";position:absolute;left:0;right:0;bottom:-15px;height:3px;
+    background:var(--green);border-radius:3px;
+  }
+  .nav .right{margin-left:auto;display:flex;align-items:center;gap:14px;}
+  .demo-badge{
+    font-size:11px;font-weight:800;color:var(--green);
+    background:var(--green-light);padding:4px 10px;border-radius:999px;letter-spacing:.06em;
+  }
+  .avatar{
+    width:36px;height:36px;border-radius:50%;
+    background:linear-gradient(135deg,#3aa873,#0a6e3f);
+    color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;
+  }
+
+  /* ---------- Layout ---------- */
+  main{max-width:1120px;margin:0 auto;padding:30px 24px 60px;}
+  .section-title{
+    font-size:13px;font-weight:800;color:var(--muted);
+    letter-spacing:.1em;margin:36px 0 14px;display:flex;align-items:center;gap:8px;
+  }
+  .section-title::before{content:"";width:4px;height:15px;background:var(--green);border-radius:2px;}
+
+  /* ---------- Top: profile + AI summary ---------- */
+  .top{display:grid;grid-template-columns:330px 1fr;gap:20px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);}
+
+  .profile{padding:22px;}
+  .profile .name{font-size:20px;font-weight:800;}
+  .profile .meta{font-size:12.5px;color:var(--muted);margin-bottom:16px;}
+  .stat-row{display:flex;gap:10px;margin-bottom:16px;}
+  .stat{
+    flex:1;background:var(--bg);border-radius:10px;padding:10px 12px;text-align:center;
+  }
+  .stat .v{font-size:22px;font-weight:800;color:var(--green);line-height:1.2;}
+  .stat .l{font-size:11px;color:var(--muted);font-weight:600;}
+  .progress-label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:6px;}
+  .progress-label .muted{color:var(--muted);}
+  .bar{height:9px;background:var(--bg);border-radius:99px;overflow:hidden;}
+  .bar > span{display:block;height:100%;background:linear-gradient(90deg,#3aa873,var(--green));border-radius:99px;}
+
+  .ai-summary{
+    padding:22px 24px;background:linear-gradient(160deg,#0d7a46,#075130);
+    color:#fff;position:relative;overflow:hidden;
+  }
+  .ai-summary::after{
+    content:"";position:absolute;right:-40px;top:-40px;width:170px;height:170px;
+    background:rgba(255,255,255,.07);border-radius:50%;
+  }
+  .ai-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .ai-icon{
+    width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.18);
+    display:grid;place-items:center;font-size:17px;
+  }
+  .ai-head .t{font-weight:800;font-size:15px;}
+  .ai-head .t small{display:block;font-weight:500;font-size:11px;opacity:.8;}
+  .ai-summary p{font-size:13.5px;position:relative;}
+  .ai-summary .hl{background:rgba(255,255,255,.2);padding:1px 5px;border-radius:4px;font-weight:700;}
+  .ai-tags{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  .ai-tags span{
+    font-size:11.5px;font-weight:700;background:rgba(255,255,255,.16);
+    padding:5px 11px;border-radius:99px;
+  }
+
+  /* ---------- Grades ---------- */
+  .grades{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  .grade-col{padding:18px;}
+  .grade-col h3{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+  .dot{width:9px;height:9px;border-radius:50%;}
+  .grade-col .avg{font-size:11.5px;color:var(--muted);margin-bottom:12px;}
+  .strength-bar{height:6px;background:var(--bg);border-radius:99px;margin:7px 0 13px;overflow:hidden;}
+  .strength-bar > span{display:block;height:100%;border-radius:99px;}
+  .course-line{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:7px 0;border-top:1px solid var(--line);font-size:13px;
+  }
+  .course-line:first-of-type{border-top:none;}
+  .pill{
+    font-size:11.5px;font-weight:800;width:34px;text-align:center;
+    padding:2px 0;border-radius:6px;
+  }
+  .g-ap{background:#dff2e6;color:#0a6e3f;}
+  .g-a {background:#e3f1ea;color:#1d8a52;}
+  .g-b {background:#fef0d8;color:#a9690d;}
+  .g-c {background:#fbe3de;color:#b53d28;}
+
+  /* ---------- Recommendations ---------- */
+  .filter-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .chip{
+    font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:99px;
+    border:1px solid var(--line);background:#fff;color:var(--muted);
+  }
+  .chip.on{background:var(--green);color:#fff;border-color:var(--green);}
+
+  .recs{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  .rec{padding:20px;display:flex;flex-direction:column;gap:12px;position:relative;}
+  .rec.feature{grid-column:1 / -1;border:1.5px solid var(--green);}
+  .rank{
+    position:absolute;top:-11px;left:20px;font-size:11px;font-weight:800;
+    color:#fff;background:var(--green);padding:3px 11px;border-radius:99px;letter-spacing:.05em;
+  }
+  .rec-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .rec-title{font-size:16.5px;font-weight:800;}
+  .rec-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+  .stars{color:#e8a51c;font-size:14px;letter-spacing:1px;white-space:nowrap;}
+  .stars .score{color:var(--muted);font-size:11px;font-weight:700;margin-left:4px;}
+  .rec-meta{display:flex;gap:8px;flex-wrap:wrap;}
+  .tag{
+    font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:7px;
+    background:var(--bg);color:var(--muted);
+  }
+  .tag.easy{background:#dff2e6;color:#0a6e3f;}
+  .tag.mid{background:#fef0d8;color:#a9690d;}
+  .tag.hard{background:#fbe3de;color:#b53d28;}
+  .reason{
+    background:var(--green-light);border-radius:10px;padding:11px 13px;
+    font-size:12.5px;display:flex;gap:9px;
+  }
+  .reason .ic{font-size:15px;flex-shrink:0;}
+  .reason b{color:var(--green-dark);}
+
+  /* ---------- Timetable ---------- */
+  .timetable{padding:20px;overflow-x:auto;}
+  table{border-collapse:collapse;width:100%;min-width:560px;}
+  th,td{
+    border:1px solid var(--line);text-align:center;font-size:12px;
+    padding:6px;height:54px;vertical-align:middle;
+  }
+  th{background:var(--bg);font-weight:700;color:var(--muted);height:34px;}
+  td.period{background:var(--bg);font-weight:700;color:var(--muted);width:46px;}
+  .slot{
+    background:var(--green-light);border-radius:7px;padding:5px 4px;
+    font-size:11px;font-weight:700;color:var(--green-dark);line-height:1.35;
+  }
+  .slot small{display:block;font-weight:500;color:var(--green);font-size:10px;}
+
+  /* ---------- Footer ---------- */
+  footer{
+    max-width:1120px;margin:0 auto;padding:24px;
+    font-size:11.5px;color:var(--muted);text-align:center;border-top:1px solid var(--line);
+  }
+
+  @media(max-width:860px){
+    .top,.grades,.recs{grid-template-columns:1fr;}
+    nav.menu{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <div class="logo">
+      <div class="mark">社</div>
+      <div>
+        社情ナビ
+        <div class="sub">AGU 社会情報学部 履修サポート</div>
+      </div>
+    </div>
+    <nav class="menu">
+      <span class="on">ダッシュボード</span>
+      <span>講義を探す</span>
+      <span>成績</span>
+      <span>時間割</span>
+    </nav>
+    <div class="right">
+      <span class="demo-badge">DEMO</span>
+      <div class="avatar">青</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===== Top: profile + AI summary ===== -->
+  <div class="top">
+    <div class="card profile">
+      <div class="name">青山 葵 さん</div>
+      <div class="meta">学籍番号 35921xxx ／ 社会情報学科 2年 ／ 2026年度 春学期</div>
+      <div class="stat-row">
+        <div class="stat"><div class="v">3.42</div><div class="l">GPA</div></div>
+        <div class="stat"><div class="v">62</div><div class="l">取得単位</div></div>
+        <div class="stat"><div class="v">A+</div><div class="l">最高評価</div></div>
+      </div>
+      <div class="progress-label">
+        <span>卒業要件の進捗</span>
+        <span class="muted">62 / 124 単位</span>
+      </div>
+      <div class="bar"><span style="width:50%"></span></div>
+    </div>
+
+    <div class="card ai-summary">
+      <div class="ai-head">
+        <div class="ai-icon">✦</div>
+        <div class="t">AIからの履修アドバイス
+          <small>過去17科目の成績を分析しました</small>
+        </div>
+      </div>
+      <p>
+        青山さんの強みは <span class="hl">情報科学系</span> と <span class="hl">統計学</span> です。
+        プログラミング入門・Webデザイン・統計学Iで A+ を獲得しており、データ系の演習科目で
+        高い評価が狙えます。この強みを伸ばせる「データサイエンス演習」を最優先でおすすめします。
+        一方、法学系は成績が伸び悩み傾向のため、春学期は1科目までに抑えると安全です。
+        下記5講義なら、無理なく <span class="hl">GPA向上と単位取得</span> を両立できます。
+      </p>
+      <div class="ai-tags">
+        <span>得意：情報科学</span>
+        <span>得意：統計</span>
+        <span>注意：法学系</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Past grades ===== -->
+  <div class="section-title">これまでの成績（分野別）</div>
+  <div class="grades">
+    <div class="card grade-col">
+      <h3><span class="dot" style="background:var(--green)"></span>情報科学系</h3>
+      <div class="avg">平均評価 3.9 ／ 4.3 — 最も得意</div>
+      <div class="strength-bar"><span style="width:91%;background:var(--green)"></span></div>
+      <div class="course-line"><span>プログラミング入門</span><span class="pill g-ap">A+</span></div>
+      <div class="course-line"><span>Webデザイン</span><span class="pill g-ap">A+</span></div>
+      <div class="course-line"><span>データベース論</span><span class="pill g-a">A</span></div>
+      <div class="course-line"><span>情報数学</span><span class="pill g-b">B</span></div>
+    </div>
+    <div class="card grade-col">
+      <h3><span class="dot" style="background:var(--blue)"></span>人間科学系</h3>
+      <div class="avg">平均評価 3.7 ／ 4.3 — 安定</div>
+      <div class="strength-bar"><span style="width:85%;background:var(--blue)"></span></div>
+      <div class="course-line"><span>心理学概論</span><span class="pill g-a">A</span></div>
+      <div class="course-line"><span>コミュニケーション論</span><span class="pill g-a">A</span></div>
+      <div class="course-line"><span>認知科学</span><span class="pill g-b">B</span></div>
+    </div>
+    <div class="card grade-col">
+      <h3><span class="dot" style="background:var(--amber)"></span>社会科学系</h3>
+      <div class="avg">平均評価 3.3 ／ 4.3 — 伸びしろあり</div>
+      <div class="strength-bar"><span style="width:76%;background:var(--amber)"></span></div>
+      <div class="course-line"><span>統計学I</span><span class="pill g-ap">A+</span></div>
+      <div class="course-line"><span>経済学入門</span><span class="pill g-a">A</span></div>
+      <div class="course-line"><span>社会学</span><span class="pill g-b">B</span></div>
+      <div class="course-line"><span>法学概論</span><span class="pill g-c">C</span></div>
+    </div>
+  </div>
+
+  <!-- ===== Recommendations ===== -->
+  <div class="section-title">AIのおすすめ講義（春学期）</div>
+  <div class="filter-row">
+    <span class="chip on">おすすめ順</span>
+    <span class="chip">単位が取りやすい順</span>
+    <span class="chip">GPAが上がりやすい順</span>
+    <span class="chip">空きコマに入る</span>
+  </div>
+  <div class="recs">
+
+    <div class="card rec feature">
+      <div class="rank">★ 最優先のおすすめ</div>
+      <div class="rec-top">
+        <div>
+          <div class="rec-title">データサイエンス演習</div>
+          <div class="rec-sub">田中 教授 ／ 月曜3限 ／ 専門選択・2単位</div>
+        </div>
+        <div class="stars">★★★★★<span class="score">5.0</span></div>
+      </div>
+      <div class="rec-meta">
+        <span class="tag easy">単位の取りやすさ：易しめ</span>
+        <span class="tag">評価：課題70% / 出席30%</span>
+        <span class="tag">筆記試験なし</span>
+        <span class="tag">受講者満足度 94%</span>
+      </div>
+      <div class="reason">
+        <span class="ic">✦</span>
+        <div>
+          <b>AIのコメント：</b>統計学I（A+）とプログラミング入門（A+）で得た知識がそのまま活きる科目です。
+          青山さんの得意分野が2つ重なるため、過去の同様プロフィールの学生は平均で A 以上を取得しています。
+          演習中心で筆記試験がなく、コツコツ進めれば高評価が狙える最有力候補です。
+        </div>
+      </div>
+    </div>
+
+    <div class="card rec">
+      <div class="rec-top">
+        <div>
+          <div class="rec-title">UXデザイン論</div>
+          <div class="rec-sub">中村 教授 ／ 木曜3限 ／ 専門選択・2単位</div>
+        </div>
+        <div class="stars">★★★★☆<span class="score">4.5</span></div>
+      </div>
+      <div class="rec-meta">
+        <span class="tag easy">取りやすさ：易しめ</span>
+        <span class="tag">制作課題中心</span>
+      </div>
+      <div class="reason">
+        <span class="ic">✦</span>
+        <div><b>AIのコメント：</b>Webデザイン（A+）と認知科学（B）の組み合わせが評価につながります。制作課題が中心で、デザイン経験のある青山さんと相性◎。</div>
+      </div>
+    </div>
+
+    <div class="card rec">
+      <div class="rec-top">
+        <div>
+          <div class="rec-title">機械学習基礎</div>
+          <div class="rec-sub">佐藤 教授 ／ 水曜2限 ／ 専門選択・2単位</div>
+        </div>
+        <div class="stars">★★★★☆<span class="score">4.3</span></div>
+      </div>
+      <div class="rec-meta">
+        <span class="tag mid">取りやすさ：中程度</span>
+        <span class="tag">出席点の比率高め</span>
+      </div>
+      <div class="reason">
+        <span class="ic">✦</span>
+        <div><b>AIのコメント：</b>データベース論（A）の知識が前提として活きます。やや難しめですが得意分野の延長線上で、出席点比率が高く取りこぼしにくい科目です。</div>
+      </div>
+    </div>
+
+    <div class="card rec">
+      <div class="rec-top">
+        <div>
+          <div class="rec-title">メディア社会論</div>
+          <div class="rec-sub">鈴木 教授 ／ 金曜4限 ／ 専門選択・2単位</div>
+        </div>
+        <div class="stars">★★★★☆<span class="score">4.2</span></div>
+      </div>
+      <div class="rec-meta">
+        <span class="tag easy">取りやすさ：易しめ</span>
+        <span class="tag">レポート評価</span>
+      </div>
+      <div class="reason">
+        <span class="ic">✦</span>
+        <div><b>AIのコメント：</b>コミュニケーション論（A）と相性が良く、レポート中心で筆記試験がありません。社会科学系の単位を無理なく補強できます。</div>
+      </div>
+    </div>
+
+    <div class="card rec">
+      <div class="rec-top">
+        <div>
+          <div class="rec-title">統計モデリング</div>
+          <div class="rec-sub">山本 教授 ／ 火曜2限 ／ 専門選択・2単位</div>
+        </div>
+        <div class="stars">★★★☆☆<span class="score">3.6</span></div>
+      </div>
+      <div class="rec-meta">
+        <span class="tag hard">取りやすさ：やや難</span>
+        <span class="tag">挑戦枠</span>
+      </div>
+      <div class="reason">
+        <span class="ic">✦</span>
+        <div><b>AIのコメント：</b>統計学I（A+）の発展科目。難易度は上がりますが最も得意な分野のため、GPAをさらに伸ばしたい場合の挑戦枠としておすすめします。</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===== Timetable preview ===== -->
+  <div class="section-title">おすすめ5講義を入れた時間割プレビュー</div>
+  <div class="card timetable">
+    <table>
+      <tr><th></th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th></tr>
+      <tr><td class="period">1限</td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr>
+        <td class="period">2限</td>
+        <td></td>
+        <td><div class="slot">統計モデリング<small>山本 教授</small></div></td>
+        <td><div class="slot">機械学習基礎<small>佐藤 教授</small></div></td>
+        <td></td><td></td>
+      </tr>
+      <tr>
+        <td class="period">3限</td>
+        <td><div class="slot">データサイエンス演習<small>田中 教授</small></div></td>
+        <td></td><td></td>
+        <td><div class="slot">UXデザイン論<small>中村 教授</small></div></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td class="period">4限</td>
+        <td></td><td></td><td></td><td></td>
+        <td><div class="slot">メディア社会論<small>鈴木 教授</small></div></td>
+      </tr>
+      <tr><td class="period">5限</td><td></td><td></td><td></td><td></td><td></td></tr>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  社情ナビ — 青山学院大学 社会情報学部向け AI履修レコメンド（MVPデモ）<br>
+  ※ 本画面はUIモックです。表示中の学生情報・成績・講義・教員名はすべて架空のサンプルデータです。
+</footer>
+
+</body>
+</html>
